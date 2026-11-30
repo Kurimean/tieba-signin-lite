@@ -10,8 +10,6 @@ import private_run
 class PrivateRunTests(unittest.TestCase):
     def simulate(self, first='fake-one', second='', outcomes=(0, 0)):
         with patch.dict(os.environ, {'BDUSS': first, 'BDUSS_SECOND': second}, clear=False), \
-             patch('private_run.time.monotonic', side_effect=[1000, 1143, 1300, 1302]), \
-             patch('private_run.time.sleep') as sleep, \
              patch('private_run.subprocess.run') as run:
             run.side_effect = [x if isinstance(x, Exception) else Mock(returncode=x) for x in outcomes]
             buf = io.StringIO()
@@ -19,15 +17,15 @@ class PrivateRunTests(unittest.TestCase):
                 result = private_run.main()
             self.assertNotIn('BDUSS', os.environ)
             self.assertNotIn('BDUSS_SECOND', os.environ)
-            self.assertEqual([c.args[0] for c in sleep.call_args_list], [157, 298])
             expected = [s for s in (first, second if second != first else '') if s]
             self.assertEqual(run.call_count, len(expected))
             for call, secret in zip(run.call_args_list, expected):
                 kwargs = call.kwargs
                 self.assertEqual(kwargs['stdout'], subprocess.DEVNULL)
                 self.assertEqual(kwargs['stderr'], subprocess.DEVNULL)
-                self.assertEqual(kwargs['timeout'], 280)
-                self.assertTrue(call.args[0][-1].endswith('/batch_signin.py'))
+                self.assertEqual(kwargs['timeout'], private_run.WORK_LIMIT_SECONDS)
+                self.assertTrue(call.args[0][-2].endswith('/signin.py'))
+                self.assertEqual(call.args[0][-1], '--diagnose')
                 self.assertEqual(kwargs['env'], {'BDUSS': secret, 'PATH': os.defpath})
                 self.assertNotIn(secret, str(call.args))
             return result, buf.getvalue()
@@ -48,7 +46,7 @@ class PrivateRunTests(unittest.TestCase):
         self.assertEqual(self.simulate(second='fake-two', outcomes=(0, 1)), (1, 'Task incomplete.\n'))
 
     def test_timeout_does_not_leak(self):
-        self.assertEqual(self.simulate(second='fake-two', outcomes=(subprocess.TimeoutExpired('private', 280), 0)),
+        self.assertEqual(self.simulate(second='fake-two', outcomes=(subprocess.TimeoutExpired('private', 900), 0)),
                          (1, 'Task incomplete.\n'))
 
     def test_exception_does_not_leak(self):
