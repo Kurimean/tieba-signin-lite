@@ -4,9 +4,9 @@ import pathlib
 import subprocess
 import sys
 
-# Per-forum sign-in needs more headroom than the one-click endpoint.
-# This is a hard ceiling to prevent a hung process, not a deliberate delay.
-WORK_LIMIT_SECONDS = 900
+# Hard ceiling per account to stay within the 12-minute workflow limit
+# (two accounts max 660s + setup/tests). Not a deliberate delay.
+WORK_LIMIT_SECONDS = 330
 
 
 def run_slot(secret, required=False):
