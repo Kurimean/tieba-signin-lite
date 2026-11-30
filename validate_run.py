@@ -14,7 +14,8 @@ CATEGORIES = {
     26: 'STATUS_POSTCHECK_INCOMPLETE', 27: 'STATUS_PRECHECK_UNAVAILABLE',
     28: 'BATCH_SERVER_340011',  # retained for historical classification only
 }
-TIMEOUT_SECONDS = 900
+# Hard ceiling per account to fit two accounts within the 12-minute job limit.
+TIMEOUT_SECONDS = 330
 
 
 def check(secret):
