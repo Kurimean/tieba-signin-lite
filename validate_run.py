@@ -12,18 +12,20 @@ CATEGORIES = {
     21: 'SIGN_SERVER_1102', 22: 'SIGN_SERVER_1989', 23: 'SIGN_SERVER_2150040',
     24: 'SIGN_SERVER_2280007', 25: 'SIGN_SERVER_540002',
     26: 'STATUS_POSTCHECK_INCOMPLETE', 27: 'STATUS_PRECHECK_UNAVAILABLE',
-    28: 'BATCH_SERVER_340011',
+    28: 'BATCH_SERVER_340011',  # retained for historical classification only
 }
 TIMEOUT_SECONDS = 900
 
 
-def check(secret, *, batch=False):
+def check(secret):
     try:
         result = subprocess.run(
-            [sys.executable, '-I', '-B', str(pathlib.Path(__file__).resolve().with_name('batch_signin.py' if batch else 'signin.py')), '--diagnose'],
+            [sys.executable, '-I', '-B',
+             str(pathlib.Path(__file__).resolve().with_name('signin.py')),
+             '--diagnose'],
             env={'BDUSS': secret, 'PATH': os.defpath},
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            timeout=280 if batch else TIMEOUT_SECONDS, check=False,
+            timeout=TIMEOUT_SECONDS, check=False,
         )
         return CATEGORIES.get(result.returncode, 'UNEXPECTED')
     except subprocess.TimeoutExpired:
@@ -32,13 +34,13 @@ def check(secret, *, batch=False):
         return 'UNEXPECTED'
 
 
-def main(batch=False):
+def main():
     first = os.environ.pop('BDUSS', '')
     second = os.environ.pop('BDUSS_SECOND', '')
     if not first or not second or first == second:
         print('Validation incomplete. CREDENTIAL_CONFIGURATION')
         return 1
-    outcomes = {check(first, batch=batch), check(second, batch=batch)}
+    outcomes = {check(first), check(second)}
     first = second = None
     if outcomes == {'OK'}:
         print('Validation completed.')
@@ -48,4 +50,7 @@ def main(batch=False):
 
 
 if __name__ == '__main__':
-    raise SystemExit(main(batch=sys.argv[1:] == ['--batch']))
+    # --batch is accepted for backward compatibility but ignored: validation
+    # always uses per-forum sign-in (340011 from the one-click endpoint is
+    # a server-side rate limit and cannot be resolved by retrying that endpoint).
+    raise SystemExit(main())
