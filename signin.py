@@ -195,6 +195,21 @@ def main(diagnostic=False, verifier=None, snapshot_reader=None):
         elif incomplete:
             raise Stop('STATUS_POSTCHECK')
     except Stop as exc:
+        # TEMP DIAGNOSTIC: surface read-only classification details
+        try:
+            import verify_status as _vs
+            _data, _err = _vs.read_status(secret)
+            if _data is None:
+                print('[probe] read_err=%r' % (_err,))
+            else:
+                print('[probe] error_code=%r is_login=%r classify=%s' % (
+                    _data.get('error_code'), _data.get('is_login'),
+                    _vs.classify(_data)))
+                _lf = _data.get('like_forum')
+                print('[probe] like_forum_type=%s len=%s' % (
+                    type(_lf).__name__, len(_lf) if isinstance(_lf, list) else 'n/a'))
+        except Exception as _e:
+            print('[probe] EXC %s' % type(_e).__name__)
         # Reconcile an ambiguous sign rejection only against independent full
         # read-only coverage. Never retry or treat a partial list as success.
         if exc.code == 'SIGN_REJECTED' and confirmed_complete(verifier, secret):
